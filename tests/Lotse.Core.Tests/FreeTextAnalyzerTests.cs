@@ -222,6 +222,9 @@ public class FreeTextAnalyzerTests
         Assert.True(lex.TryGetGender("Rückantwort", out a, out _)); Assert.Equal("die", a); // die Antwort, not "Ant" + das Wort
         Assert.False(lex.TryGetGender("Ursprung", out _, out _));                  // -ung, but masculine
         Assert.False(lex.TryGetGender("Laptop", out _, out _));                    // der and das are both correct
+        // Without "die Pflicht" in the lexicon the longest known head of "Wehrpflicht" was "Licht": "das Wehrpflicht".
+        Assert.True(lex.TryGetGender("Wehrpflicht", out a, out _)); Assert.Equal("die", a);
+        Assert.True(lex.TryGetGender("Schulpflicht", out a, out _)); Assert.Equal("die", a);
     }
 
     [Fact]
