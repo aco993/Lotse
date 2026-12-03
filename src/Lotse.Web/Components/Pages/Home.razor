@@ -2,6 +2,7 @@
 @inject ILearningService Learning
 @inject ITelcService Telc
 @inject NavigationManager Nav
+@inject Lotse.Web.Services.LearnerProfileState ProfileState
 
 <PageTitle>Heute – Lotse</PageTitle>
 
@@ -29,6 +30,21 @@ else
                 </MudStack>
             }
         </MudAlert>
+        @* First steps: which exam, and when. A card of its own, not inside the coloured welcome: an input label on the
+           filled info alert failed WCAG contrast (axe). It decides what Heute counts in (telc points or Goethe modules) and how
+           the plan is laid out. A new account starts on Goethe; nothing was asked before, so a telc learner only
+           found the setting by accident. Changeable later in Einstellungen. *@
+        <MudPaper Class="pa-4 mb-4 first-exam" Elevation="1">
+            <MudText Typo="Typo.body2" Style="font-weight:500">Für welche Prüfung lernst du?</MudText>
+            <MudStack Row="true" Spacing="1" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center">
+                @foreach (var e in Enum.GetValues<ExamProvider>().Reverse())
+                {
+                    var exam = e;
+                    <MudButton Size="Size.Small" Variant="@(_m.Profile.Exam == exam ? Variant.Filled : Variant.Outlined)" Color="Color.Primary" aria-pressed="@(_m.Profile.Exam == exam ? "true" : "false")" OnClick="() => ChooseExamAsync(exam)">@exam.Label()</MudButton>
+                }
+                <MudDatePicker Label="Prüfungstermin" HelperText="optional" Date="_examDate" DateChanged="ChooseDateAsync" Editable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:230px" Clearable="true" />
+            </MudStack>
+        </MudPaper>
     }
 
     @if (_m.Profile.TargetExamDate is { } exam)
@@ -47,6 +63,14 @@ else
             <MudPaper Class="kpi" Elevation="1">
                 @* No percentage before the learner has done a single exam-module task: the old tile showed the
                    45 % prior on a fresh account, and a number invites trust it has not earned. *@
+                @if (_telc is { } tk)
+                {
+                    @* telc counts in points with two pass marks; the tile shows the written half, which decides most. *@
+                    <div class="v">@(tk.Readiness.HasAnyEvidence ? $"{(tk.Readiness.Written.Projected ? "≈" : "")}{tk.Readiness.Written.Points:0}" : "–")</div>
+                    <div class="l">telc schriftlich<br /><span class="kpi-sub">@(tk.Readiness.HasAnyEvidence ? "von 225 · Hürde 135" : "noch keine telc-Ergebnisse")</span></div>
+                }
+                else
+                {
                 <div class="v">@(_m.Readiness.HasEvidence ? _m.Readiness.Overall.ToString("P0") : "–")</div>
                 <div class="l">
                     B2-Bereitschaft<br /><span class="kpi-sub">@ReadinessConfidence</span>
@@ -66,6 +90,7 @@ else
                         <br /><span class="kpi-sub">C1-Nähe @(c1.HasEvidence ? c1.Readiness.ToString("P0") : "– noch keine Daten")</span>
                     }
                 </div>
+                }
             </MudPaper>
         </MudItem>
     </MudGrid>
@@ -185,7 +210,11 @@ else
                     }
                 </MudPaper>
             }
-            <MudPaper Class="pa-4 mb-3" Elevation="1">
+            @* With telc chosen, the Goethe view stays available but folded away: it is the same language, counted the
+               other exam's way, and not what the learner is aiming at. *@
+            <details class="goethe-fold mb-3" open="@(_telc is null)">
+            <summary class="@(_telc is null ? "d-none" : "")">Goethe-Module (die andere Zählweise)</summary>
+            <MudPaper Class="pa-4" Elevation="1">
                 <MudText Typo="Typo.subtitle1" Style="font-weight:600" Class="mb-1">@(_telc is null ? "B2-Prognose" : "Fertigkeiten (Goethe-Module)")</MudText>
                 <MudText Typo="Typo.body2" Class="mb-2">@_m.Readiness.Verdict</MudText>
                 @foreach (var mod in _m.Readiness.Modules)
@@ -206,6 +235,7 @@ else
                     </MudStack>
                 }
             </MudPaper>
+            </details>
             <MudPaper Class="pa-4" Elevation="1">
                 <MudText Typo="Typo.subtitle1" Style="font-weight:600" Class="mb-1">Häufigste Fehler (30 Tage)</MudText>
                 @if (_m.TopErrors.Count == 0) { <MudText Typo="Typo.body2" Style="color:var(--mud-palette-text-secondary)">Noch keine.</MudText> }
@@ -241,7 +271,33 @@ else
     {
         _m = await Learning.GetDashboardAsync();
         _course = await Learning.GetCourseAsync();
+        _examDate = _m.Profile.TargetExamDate?.ToDateTime(TimeOnly.MinValue);
         if (_m.Profile.Exam == ExamProvider.Telc) _telc = await Telc.GetOverviewAsync();
+    }
+
+    private DateTime? _examDate;
+
+    private async Task ChooseExamAsync(ExamProvider exam)
+    {
+        var p = await Learning.GetProfileAsync();
+        p.Exam = exam;
+        await SaveProfileAsync(p);
+    }
+
+    private async Task ChooseDateAsync(DateTime? date)
+    {
+        _examDate = date;
+        var p = await Learning.GetProfileAsync();
+        p.TargetExamDate = date is { } d ? DateOnly.FromDateTime(d) : null;
+        await SaveProfileAsync(p);
+    }
+
+    private async Task SaveProfileAsync(LearnerProfile p)
+    {
+        await Learning.SaveProfileAsync(p);
+        ProfileState.Set(p);
+        _m = await Learning.GetDashboardAsync();
+        _telc = p.Exam == ExamProvider.Telc ? await Telc.GetOverviewAsync() : null;
     }
 
     private TelcOverview? _telc;

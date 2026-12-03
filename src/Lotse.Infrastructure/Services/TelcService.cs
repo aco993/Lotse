@@ -17,7 +17,7 @@ public sealed record TelcObjectiveResult(TelcPart Part, string TaskId, double Po
 /// <summary>A stored production part. <see cref="Check"/> is set for the email only.</summary>
 public sealed record TelcProductionResult(TelcPart Part, string TaskId, double Points, double Max, IReadOnlyList<TelcBand> Bands, TelcAiRating? Ai, TelcWritingCheck? Check);
 
-public sealed record TelcAttemptRow(long Id, TelcPart Part, string TaskId, string Title, double Points, double Max, DateTime Utc, bool Simulation);
+public sealed record TelcAttemptRow(long Id, TelcPart Part, string TaskId, string Title, double Points, double Max, DateTime Utc, bool Simulation, int? Seconds = null);
 
 /// <param name="Source">Set for a result entered from an official paper mock exam: its title. Null for Lotse's own simulations.</param>
 public sealed record TelcSimulationRow(Guid Id, DateTime StartedUtc, DateTime? CompletedUtc, TelcResult Result, string? Source = null);
@@ -104,7 +104,7 @@ public sealed class TelcService(
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var profile = await db.Profiles.AsNoTracking().Where(p => p.UserId == userId).Select(p => new { p.Exam, p.TargetExamDate }).FirstOrDefaultAsync(ct);
         var attempts = await db.TelcAttempts.AsNoTracking().Where(a => a.UserId == userId).OrderByDescending(a => a.Utc).ToListAsync(ct);
-        var readiness = TelcReadiness.From(attempts.Select(a => new TelcPartResult(a.Part, a.Points, a.Utc, a.SimulationId is not null)));
+        var readiness = TelcReadiness.From(attempts.Select(a => new TelcPartResult(a.Part, a.Points, a.Utc, a.SimulationId is not null, Bank.IsExamLength(a.Part, a.TaskId))));
         var today = DateOnly.FromDateTime(Now);
         var plan = TelcStudyPlan.Build(today, profile?.TargetExamDate, readiness);
 
@@ -160,7 +160,7 @@ public sealed class TelcService(
         return rows.Select(Row).ToList();
     }
 
-    private TelcAttemptRow Row(TelcAttemptEntity a) => new(a.Id, a.Part, a.TaskId, Title(a.Part, a.TaskId), a.Points, a.MaxPoints, a.Utc, a.SimulationId is not null);
+    private TelcAttemptRow Row(TelcAttemptEntity a) => new(a.Id, a.Part, a.TaskId, Title(a.Part, a.TaskId), a.Points, a.MaxPoints, a.Utc, a.SimulationId is not null, a.DurationSeconds);
 
     private string Title(TelcPart part, string taskId)
         => TelcMaterials.FromTaskId(taskId) is { } material ? $"{material.Exam}, {material.Title}"
@@ -319,7 +319,8 @@ public sealed class TelcService(
         var tasks = new Dictionary<TelcPart, string>();
         foreach (var part in Enum.GetValues<TelcPart>())
         {
-            var ids = Bank.TaskIds(part);
+            // Teil 1 of the oral exam uses the seven topics prepared at home, never the extra practice topics.
+            var ids = part == TelcPart.Sprechen1 && Bank.ExamTopics.Count > 0 ? [.. Bank.ExamTopics.Select(e => e.Id)] : Bank.TaskIds(part);
             if (ids.Count == 0) throw new InvalidOperationException($"Für {TelcBlueprint.Info(part).Title} gibt es keine Aufgabe.");
             var last = await LastDoneAsync(db, userId, part, ct);
             tasks[part] = ids.OrderBy(id => last.TryGetValue(id, out var t) ? t : DateTime.MinValue).ThenBy(ids.ToList().IndexOf).First();

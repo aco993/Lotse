@@ -99,7 +99,7 @@ U **Einstellungen**, pored termina ispita, biraš cilj:
   - `Gehobene Satzverknüpfung` — zumal, sofern, wohingegen, ungeachtet, geschweige denn, „so … auch“. Zamka tu nikad nije značenje nego **položaj glagola**: veznik ga šalje na kraj, prilog ga ostavlja na drugom mestu, a genitivni predlog traži genitiv;
   - `Feste Wendungen & Funktionsverbgefüge` — sklopovi koji se ne mogu sastaviti reč po reč (*Rechnung tragen*, *ins Gewicht fallen*, *den Ausschlag geben*).
 
-Šta se **ne** menja: Einstufung (ona ionako meri granicu B1/B2), težina zadataka u odnosu na tvoj izmereni nivo, i strana **Prüfung B2** — ona ostaje ispit po Goethe-B2 obrascu i to ti izričito piše kad je cilj C1. Ova app nema C1-ispit i ne pretvara se da ga ima.
+Šta se **ne** menja: Einstufung (ona ionako meri granicu B1/B2), težina zadataka u odnosu na tvoj izmereni nivo, i strana **Goethe B2** (ranije „Prüfung B2“) — ona ostaje ispit po Goethe-B2 obrascu i to ti izričito piše kad je cilj C1. Ova app nema C1-ispit i ne pretvara se da ga ima.
 
 Kad je cilj C1, na strani Heute uz „B2-Bereitschaft" stoji i druga linija **C1-Nähe** — koliko ti sedi gradivo iznad B2. To nije druga „spremnost za ispit", nego mera savladanosti; dok ima malo podataka piše „(Schätzung)".
 
@@ -237,7 +237,8 @@ Kako se ocenjuje: velika/mala slova, ä→ae, ß→ss, jedna slovna greška u du
 - **Schreiben**: kratki zadaci (5 min) za posao i svakodnevicu, plus ispitni formati Teil 1 (forum, 150 reči) i Teil 2 (formalna poruka, 100 reči). Bez API ključa: predaš tekst i sam se oceniš po rubrici uz uzorno rešenje. Sa ključem: Claude ocenjuje po ispitnim kriterijumima, označava greške kodom i prepisuje tvoje rečenice na B2.
 - **Sprechen**: klikni mikrofon, govori, transkript se pojavljuje i možeš ga ispraviti pre slanja. Vortrag (Teil 1) ima standardne četiri tačke; Diskussion (Teil 2) sa ključem ima KI-partnera koji zastupa suprotnu poziciju.
 - **Sprechen → Aussprache**: čitaš naglas rečenice koje se koriste na usmenom delu ispita (mišljenje, diskusija, izlaganje, sastanak). Browser zapisuje šta je čuo, a svaka reč dobije oznaku: zelena linija znači razumeo, talasasta narandžasta znači čuo nešto drugo, a tačkasta crvena znači nije čuo. Klikom na reč čuješ kako se izgovara. Ovo meri koliko te razume program za prepoznavanje govora, a ne tačnu fonetiku. Ipak dobro pokazuje koju reč treba da ponoviš. Radi u Chrome-u i Edge-u.
-- **Prüfung B2**: format ispita sa savetima po delovima, prognoza po modulima i simulacije.
+- **Goethe B2** (ranije „Prüfung B2“): format Goethe ispita sa savetima po delovima, prognoza po modulima i simulacije.
+- **telc B2**: pri prvim koracima na Heute biraš ispit (telc ili Goethe) i datum. Sa telc izborom Heute pokazuje telc prognozu u bodovima, a Goethe moduli ostaju sklopljeni ispod. **Simulacija** ide kao na ispitu: Leseverstehen i Sprachbausteine su jedan blok od 90 minuta sa jednim satom; između pet delova se slobodno prelazi, predaje se sve odjednom, a posle vidiš koliko je vremena otišlo na koji deo. Zatim bez pauze Hören, pa Schreiben (30 min). Pre usmenog dela ima 20 minuta pripreme: tekst za Teil 2, situacija za Teil 3 i polje za beleške, koje vidiš i tokom usmenog dela. Za **Mündlich Teil 1** su istaknute sedam ispitnih tema (knjiga, film, putovanje, muzički događaj, sportski događaj, važna osoba, važno iskustvo); njih spremi kod kuće. Prognoza ti kaže i kad se neki deo oslanja samo na kratke vežbovne tekstove, jer je tada verovatno previsoka.
 
 ## 5. Praćenje
 

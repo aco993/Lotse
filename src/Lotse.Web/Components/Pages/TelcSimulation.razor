@@ -25,8 +25,9 @@ else
 {
     <MudText Typo="Typo.h5" HtmlTag="h1" Class="mb-1">Simulation vom @_sim.StartedUtc.ToLocalTime().ToString("dd.MM.yyyy")</MudText>
     <MudText Typo="Typo.body2" Class="mb-3" Style="opacity:.85">
-        Die Teile in der Reihenfolge der Prüfung. Jeder Teil läuft mit seiner Prüfungszeit; was einmal abgegeben ist, zählt.
-        Am Ende steht das Ergebnis so, wie telc es berechnet.
+        Wie am Prüfungstag: Leseverstehen und Sprachbausteine als ein Block mit einer Uhr von 90 Minuten, danach ohne Pause
+        Hörverstehen und Schreiben. Vor der mündlichen Prüfung 20 Minuten Vorbereitung. Was abgegeben ist, zählt; am Ende
+        steht das Ergebnis so, wie telc es berechnet.
     </MudText>
 }
 
@@ -39,6 +40,10 @@ else
             <span class="tc-muted">@block.Time</span>
         </MudStack>
         @if (block.Note is { } note) { <MudText Typo="Typo.caption" Class="d-block mb-1" Style="opacity:.8">@note</MudText> }
+        @if (_sim.Source is null && _sim.CompletedUtc is null && _sim.Next is { } upcoming && block.Parts.Contains(upcoming) && BlockStart(block) is { } start)
+        {
+            <MudButton Variant="Variant.Filled" Size="Size.Small" Color="Color.Primary" Class="mb-2" Href="@start.Href">@start.Label</MudButton>
+        }
         @foreach (var part in block.Parts)
         {
             var info = TelcBlueprint.Info(part);
@@ -49,9 +54,10 @@ else
                 <div class="tc-partrow-side">
                     @if (done is not null)
                     {
+                        @if (done.Seconds is { } secs && TelcBlueprint.IsObjective(part) && !TelcBlueprint.IsListening(part)) { <span class="tc-muted">@(secs / 60):@((secs % 60).ToString("00"))</span> }
                         <MudChip T="string" Size="Size.Small" Color="@(done.Points / done.Max >= 0.6 ? Color.Tertiary : Color.Warning)">@done.Points.ToString("0.#")/@done.Max.ToString("0")</MudChip>
                     }
-                    else if (isNext)
+                    else if (isNext && BlockStart(block) is null)
                     {
                         <MudButton Variant="Variant.Filled" Size="Size.Small" Color="Color.Primary" Href="@PartHref(part)">Starten</MudButton>
                     }
@@ -122,11 +128,11 @@ else
 
     private static readonly Block[] Blocks =
     [
-        new("Leseverstehen und Sprachbausteine", "90 Minuten", "In der Prüfung teilst du die 90 Minuten selbst ein; hier hat jeder Teil seinen Anteil: 20 + 25 + 25 + 10 + 10.",
+        new("Leseverstehen und Sprachbausteine", "90 Minuten", "Ein Block, eine Uhr: Du wechselst frei zwischen den fünf Teilen und teilst die Zeit selbst ein. Danach siehst du, wohin die 90 Minuten gegangen sind.",
             [TelcPart.Lesen1, TelcPart.Lesen2, TelcPart.Lesen3, TelcPart.Sprachbausteine1, TelcPart.Sprachbausteine2]),
         new("Hörverstehen", "ca. 20 Minuten", "Jeder Text nur einmal.", [TelcPart.Hoeren1, TelcPart.Hoeren2, TelcPart.Hoeren3]),
         new("Schriftlicher Ausdruck", "30 Minuten", "Aufgabe A oder B.", [TelcPart.Schreiben]),
-        new("Mündliche Prüfung", "20 Minuten Vorbereitung, ca. 15 Minuten Prüfung", "Lies vorher den Text für Teil 2 und überlege dir Vorschläge für Teil 3 – das ist die Vorbereitungszeit.", [TelcPart.Sprechen1, TelcPart.Sprechen2, TelcPart.Sprechen3]),
+        new("Mündliche Prüfung", "20 Minuten Vorbereitung, ca. 15 Minuten Prüfung", "Die Vorbereitung läuft mit Uhr: Text für Teil 2 lesen, Vorschläge für Teil 3 notieren. Die Notizen siehst du in der Prüfung wieder.", [TelcPart.Sprechen1, TelcPart.Sprechen2, TelcPart.Sprechen3]),
     ];
 
     protected override async Task OnParametersSetAsync()
@@ -134,6 +140,16 @@ else
         _sim = await Telc.GetSimulationAsync(Id);
         _missing = _sim is null;
     }
+
+    private sealed record Start(string Label, string Href);
+
+    /// <summary>The reading block and the oral exam start from their block, not from a single part.</summary>
+    private Start? BlockStart(Block block) => block.Parts[0] switch
+    {
+        TelcPart.Lesen1 => new("Block starten · 90 Minuten", $"telc/simulation/{Id}/lesen"),
+        TelcPart.Sprechen1 when _sim!.Next == TelcPart.Sprechen1 => new("Vorbereitung starten · 20 Minuten", $"telc/simulation/{Id}/vorbereitung"),
+        _ => null,
+    };
 
     private string PartHref(TelcPart part) => $"telc/ueben/{part}?aufgabe={Uri.EscapeDataString(_sim!.Tasks[part])}&sim={_sim.Id}";
 

@@ -423,3 +423,60 @@ public sealed class TelcMaterialsTests
         Assert.All(TelcMaterials.B2MockExams, m => Assert.Equal(TelcBlueprint.Name, m.Exam));
     }
 }
+
+/// <summary>The telc forecast against short practice texts, and which tasks count as exam length.</summary>
+public sealed class TelcForecastTests
+{
+    private static readonly TelcContent Content = TelcContentLoader.Load(ContentLoader.ResolveContentDirectory(), ContentLoader.Load(ContentLoader.ResolveContentDirectory()));
+
+    [Fact]
+    public void A_result_on_a_short_practice_text_weighs_half_and_the_estimate_says_so()
+    {
+        var day = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+        // Lesen 1: 25 points max. A good result on a short text yesterday, a weaker one on an exam-length text before.
+        var mixed = TelcReadiness.From([
+            new TelcPartResult(TelcPart.Lesen1, 25, day, ExamLength: false),
+            new TelcPartResult(TelcPart.Lesen1, 15, day.AddDays(-1)),
+        ]).Of(TelcPart.Lesen1);
+        // Recency 3:2, short text halved: (3·0.5·25 + 2·1·15) / (1.5 + 2) = 19.3 - without the halving it would be 21.
+        Assert.Equal(19.29, mixed.Points!.Value, 2);
+        Assert.False(mixed.ShortTextsOnly);
+
+        var onlyShort = TelcReadiness.From([new TelcPartResult(TelcPart.Lesen1, 25, day, ExamLength: false)]);
+        Assert.True(onlyShort.Of(TelcPart.Lesen1).ShortTextsOnly);
+        Assert.Equal([TelcPart.Lesen1], onlyShort.ShortTextParts);
+    }
+
+    [Fact]
+    public void Only_reading_1_and_2_and_the_listening_interview_can_be_shorter_than_the_exam()
+    {
+        foreach (var part in Enum.GetValues<TelcPart>().Where(p => p is not (TelcPart.Lesen1 or TelcPart.Lesen2 or TelcPart.Hoeren2)))
+            Assert.All(Content.TaskIds(part), id => Assert.True(Content.IsExamLength(part, id)));
+        // The first five sets of Lesen 1 are short (about 80 words per text) and count so; each of the three parts now
+        // has at least one task at exam length, so a learner can practise and be measured on the real thing.
+        foreach (var part in new[] { TelcPart.Lesen1, TelcPart.Lesen2, TelcPart.Hoeren2 })
+            Assert.Contains(Content.TaskIds(part), id => Content.IsExamLength(part, id));
+        Assert.Contains(Content.TaskIds(TelcPart.Lesen1), id => !Content.IsExamLength(TelcPart.Lesen1, id));
+    }
+
+    [Fact]
+    public void The_oral_exam_has_its_seven_topics_and_enough_tasks_at_exam_length()
+    {
+        // Teil 1: the exam's own seven topics, each with what a learner needs to prepare it at home.
+        Assert.Equal(
+            ["Ein Buch", "Ein Film", "Eine Reise", "Eine Musikveranstaltung", "Ein Sportereignis", "Eine Person, die in Ihrem Leben wichtig war", "Eine wichtige Erfahrung"],
+            Content.ExamTopics.Select(e => e.Title));
+        Assert.All(Content.ExamTopics, e =>
+        {
+            Assert.True(e.Stichpunkte.Count >= 3 && e.PartnerQuestions.Count >= 3 && e.Redemittel.Count >= 3, e.Id);
+            // About one and a half minutes of speech.
+            Assert.InRange(TelcWritingCheck.CountWords(e.ModelAnswer), 150, 230);
+        });
+        // The exam topics come first, so the picker and "least recently done" start with them.
+        Assert.Equal(Content.ExamTopics.Select(e => e.Id), Content.TaskIds(TelcPart.Sprechen1).Take(7));
+
+        // Teil 2 and 3: at least eight each; the discussion texts at exam length (~250-300 words), not the 120 of before.
+        Assert.True(Content.Diskussionen.Count >= 8 && Content.Planungen.Count >= 8);
+        Assert.All(Content.Diskussionen, d => Assert.True(TelcWritingCheck.CountWords(d.Text) >= 230, $"{d.Id}: {TelcWritingCheck.CountWords(d.Text)} Wörter"));
+    }
+}

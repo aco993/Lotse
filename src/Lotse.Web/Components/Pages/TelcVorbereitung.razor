@@ -1,0 +1,90 @@
+@page "/telc/simulation/{Id:guid}/vorbereitung"
+@* The 20 minutes before the oral exam, as telc runs them: the newspaper text for Teil 2 and the planning situation
+   for Teil 3 are handed out, the candidate reads and takes notes, then the exam starts with Teil 1. The clock only
+   counts down - the learner may start earlier, as in the exam when both candidates are ready. *@
+@inject ITelcService Telc
+@inject Lotse.Web.Services.TelcPrepNotes Notes
+@implements IDisposable
+
+<PageTitle>Vorbereitung mündliche Prüfung – Simulation – Lotse</PageTitle>
+
+<MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack" Href="@($"telc/simulation/{Id}")" Class="mb-2">Zur Simulation</MudButton>
+
+@if (_sim is null)
+{
+    @if (_missing) { <MudAlert Severity="Severity.Error">Diese Simulation gibt es nicht (mehr).</MudAlert> }
+    else { <MudProgressLinear Indeterminate="true" aria-label="Lädt …" /> }
+    return;
+}
+
+<div class="tc-bar">
+    <h1 class="tc-part">Vorbereitung · mündliche Prüfung</h1>
+    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@(Remaining <= 120 ? Color.Warning : Color.Default)">⏱ @(Remaining > 0 ? $"noch {Clock(Remaining)}" : "Zeit um")</MudChip>
+</div>
+<MudText Typo="Typo.body2" Class="mb-3" Style="opacity:.85">
+    20 Minuten, wie in der Prüfung: Lies den Text für Teil 2 und überlege dir deine Position. Sammle für Teil 3 Vorschläge zu jedem Punkt.
+    Teil 1 (über Erfahrungen sprechen) hast du zu Hause vorbereitet. Deine Notizen siehst du gleich in der Prüfung wieder.
+</MudText>
+
+@if (_diskussion is { } d)
+{
+    <MudPaper Elevation="1" Class="pa-3 mb-3">
+        <MudText Typo="Typo.overline">Teil 2 · Diskussion</MudText>
+        <MudText Typo="Typo.subtitle1" Style="font-weight:600" Class="mb-1">@d.Title</MudText>
+        <MudText Typo="Typo.body2" Style="white-space:pre-line; line-height:1.6">@d.Text</MudText>
+    </MudPaper>
+}
+@if (_planung is { } pl)
+{
+    <MudPaper Elevation="1" Class="pa-3 mb-3">
+        <MudText Typo="Typo.overline">Teil 3 · Etwas gemeinsam planen</MudText>
+        <MudText Typo="Typo.subtitle1" Style="font-weight:600" Class="mb-1">@pl.Title</MudText>
+        <MudText Typo="Typo.body2" Class="mb-1">@pl.Situation</MudText>
+        <ul class="mb-0">@foreach (var a in pl.Aspects) { <li><MudText Typo="Typo.body2">@a</MudText></li> }</ul>
+    </MudPaper>
+}
+
+<MudTextField T="string" Value="_notes" ValueChanged="SetNotes" Label="Deine Notizen" Variant="Variant.Outlined" Lines="7" Immediate="true" Class="mb-3" />
+
+<MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap" Class="mb-4">
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" EndIcon="@Icons.Material.Filled.ArrowForward" Href="@PartHref(TelcPart.Sprechen1)">Prüfung beginnen: Teil 1</MudButton>
+    <MudText Typo="Typo.caption" Style="color:var(--mud-palette-text-secondary)">@(Remaining > 0 ? "Du kannst auch früher anfangen." : "Die Vorbereitungszeit ist um – in der Prüfung würdest du jetzt hineingerufen.")</MudText>
+</MudStack>
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    public const int Limit = 20 * 60;
+
+    private TelcSimulationView? _sim;
+    private bool _missing;
+    private TelcDiskussion? _diskussion;
+    private TelcPlanung? _planung;
+    private string _notes = "";
+    private int _elapsed;
+    private System.Threading.Timer? _timer;
+
+    private int Remaining => Math.Max(0, Limit - _elapsed);
+    private static string Clock(int s) => $"{s / 60}:{s % 60:00}";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _sim = await Telc.GetSimulationAsync(Id);
+        _missing = _sim is null;
+        if (_sim is null) return;
+        _diskussion = _sim.Tasks.GetValueOrDefault(TelcPart.Sprechen2) is { } d ? Telc.Content.FindDiskussion(d) : null;
+        _planung = _sim.Tasks.GetValueOrDefault(TelcPart.Sprechen3) is { } p ? Telc.Content.FindPlanung(p) : null;
+        _notes = Notes.Get(Id);
+        _timer ??= new System.Threading.Timer(_ => _ = InvokeAsync(() => { _elapsed++; StateHasChanged(); }), null, 1000, 1000);
+    }
+
+    private void SetNotes(string text)
+    {
+        _notes = text;
+        Notes.Set(Id, text);
+    }
+
+    private string PartHref(TelcPart part) => $"telc/ueben/{part}?aufgabe={Uri.EscapeDataString(_sim!.Tasks[part])}&sim={Id}";
+
+    public void Dispose() => _timer?.Dispose();
+}

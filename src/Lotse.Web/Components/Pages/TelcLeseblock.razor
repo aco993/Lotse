@@ -1,0 +1,205 @@
+@page "/telc/simulation/{Id:guid}/lesen"
+@* The written exam's first block as it really runs: one clock of 90 minutes for Leseverstehen 1-3 and
+   Sprachbausteine 1-2, free movement between the five parts, one hand-in at the end (or when time is up). Each part
+   is a TelcObjective in block mode; all five stay rendered, so switching tabs keeps every answer. The page counts
+   how long each part was open, stores it with the part's result and shows it afterwards: where the 90 minutes went
+   is the most useful thing a simulation teaches about this block. *@
+@inject ITelcService Telc
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@implements IDisposable
+
+<PageTitle>Leseverstehen und Sprachbausteine – Simulation – Lotse</PageTitle>
+
+<MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack" Href="@($"telc/simulation/{Id}")" Class="mb-2">Zur Simulation</MudButton>
+
+@if (_sim is null)
+{
+    @if (_missing) { <MudAlert Severity="Severity.Error">Diese Simulation gibt es nicht (mehr).</MudAlert> }
+    else { <MudProgressLinear Indeterminate="true" aria-label="Lädt …" /> }
+    return;
+}
+
+<div class="tc-bar">
+    <h1 class="tc-part">Leseverstehen und Sprachbausteine</h1>
+    @if (!_handedIn)
+    {
+        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@(Remaining <= 300 ? Color.Warning : Color.Default)">⏱ noch @Clock(Remaining)</MudChip>
+    }
+    <span class="tc-points">5 Teile · 105 Punkte</span>
+</div>
+
+@if (!_handedIn)
+{
+    <MudText Typo="Typo.body2" Class="mb-2" Style="opacity:.85">
+        Ein Block, eine Uhr, wie in der Prüfung: Du wechselst frei zwischen den fünf Teilen und teilst die 90 Minuten selbst ein.
+        Abgegeben wird alles zusammen. Orientierung: @string.Join(" · ", Parts.Select(p => $"{Short(p)} ~{Guide[p]} min")).
+    </MudText>
+    <div class="tc-blocktabs" role="tablist" aria-label="Teile des Blocks">
+        @foreach (var part in Parts)
+        {
+            var p = part;
+            var child = _children.GetValueOrDefault(p);
+            var earlier = !_open.Contains(p);
+            <button type="button" role="tab" class="@(p == _active ? "active" : "")" aria-selected="@(p == _active ? "true" : "false")" disabled="@earlier" @onclick="() => Switch(p)">
+                @Short(p) <small>@(earlier ? "abgegeben" : child is null ? "" : $"{child.Answered}/{child.Items}")</small>
+            </button>
+        }
+    </div>
+}
+else
+{
+    <MudPaper Elevation="1" Class="pa-3 mb-3 tc-score">
+        <MudText Typo="Typo.subtitle1" Style="font-weight:600" Class="mb-1">@(_timedOut ? "Zeit abgelaufen – eingesammelt wie in der Prüfung" : "Abgegeben") · @Clock(_elapsed) von 90:00</MudText>
+        <table class="tc-subtests">
+            <tr><th style="text-align:left">Teil</th><th>Zeit</th><th>Orientierung</th><th>Punkte</th></tr>
+            @foreach (var part in Parts)
+            {
+                var done = _sim.Done.GetValueOrDefault(part);
+                var secs = done?.Seconds ?? _seconds.GetValueOrDefault(part);
+                <tr>
+                    <td>@TelcBlueprint.Info(part).Title</td>
+                    <td>@Clock(secs)</td>
+                    <td>~@Guide[part]:00</td>
+                    <td>@(done is null ? "–" : $"{done.Points:0.#} / {done.Max:0}")</td>
+                </tr>
+            }
+        </table>
+        <MudText Typo="Typo.body2" Class="mt-2">@TimeAdvice</MudText>
+        <MudStack Row="true" Spacing="2" Class="mt-2" Wrap="Wrap.Wrap">
+            @if (_sim.Next is { } next && TelcBlueprint.IsListening(next))
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" EndIcon="@Icons.Material.Filled.ArrowForward" Href="@PartHref(next)">Weiter: Hörverstehen (ohne Pause)</MudButton>
+            }
+            <MudButton Variant="Variant.Text" Href="@($"telc/simulation/{Id}")">Zur Übersicht der Simulation</MudButton>
+        </MudStack>
+    </MudPaper>
+}
+
+@foreach (var part in Parts.Where(_open.Contains))
+{
+    var p = part;
+    <div class="tc-blockpart" hidden="@(!_handedIn && p != _active)">
+        <TelcObjective @ref="Refs[p]" Part="p" TaskId="@_sim.Tasks[p]" SimulationId="Id" InBlock="true" />
+    </div>
+}
+
+@if (!_handedIn)
+{
+    <div class="tc-submit">
+        <MudText Typo="Typo.caption" Style="color:var(--mud-palette-text-secondary)">@Answered von @Items beantwortet@(Answered < Items ? " – leere Felder zählen als falsch" : "")</MudText>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="() => HandInAsync(false)" Disabled="_busy">Alles abgeben</MudButton>
+    </div>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private static readonly TelcPart[] Parts = [TelcPart.Lesen1, TelcPart.Lesen2, TelcPart.Lesen3, TelcPart.Sprachbausteine1, TelcPart.Sprachbausteine2];
+
+    /// <summary>A sensible split, shown as orientation only; the learner decides.</summary>
+    private static readonly Dictionary<TelcPart, int> Guide = new()
+    {
+        [TelcPart.Lesen1] = 20, [TelcPart.Lesen2] = 25, [TelcPart.Lesen3] = 20, [TelcPart.Sprachbausteine1] = 12, [TelcPart.Sprachbausteine2] = 13,
+    };
+
+    public const int Limit = 90 * 60;
+
+    private TelcSimulationView? _sim;
+    private bool _missing, _handedIn, _timedOut, _busy;
+    private TelcPart _active = TelcPart.Lesen1;
+    private int _elapsed;
+    private DateTime _activeSince;
+    private readonly Dictionary<TelcPart, int> _seconds = [];
+    /// <summary>The parts still to do when the page opened; a part handed in earlier is not shown again.</summary>
+    private HashSet<TelcPart> _open = [];
+    private readonly Dictionary<TelcPart, TelcObjective?> Refs = Parts.ToDictionary(p => p, _ => (TelcObjective?)null);
+    private Dictionary<TelcPart, TelcObjective> _children => Refs.Where(r => r.Value is not null).ToDictionary(r => r.Key, r => r.Value!);
+    private System.Threading.Timer? _timer;
+
+    private int Remaining => Math.Max(0, Limit - _elapsed);
+    private int Answered => _children.Values.Sum(c => c.Answered);
+    private int Items => _children.Values.Sum(c => c.Items);
+
+    private static string Clock(int s) => $"{s / 60}:{s % 60:00}";
+    private static string Short(TelcPart p) => p switch
+    {
+        TelcPart.Lesen1 => "Lesen 1", TelcPart.Lesen2 => "Lesen 2", TelcPart.Lesen3 => "Lesen 3",
+        TelcPart.Sprachbausteine1 => "Sprachb. 1", _ => "Sprachb. 2",
+    };
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _sim = await Telc.GetSimulationAsync(Id);
+        _missing = _sim is null;
+        if (_sim is null) return;
+        // A block that is already in (all five parts have a result) shows its summary; there is nothing to restart.
+        _handedIn = Parts.All(_sim.Done.ContainsKey);
+        if (_handedIn || _timer is not null) return;
+        _open = [.. Parts.Where(p => !_sim.Done.ContainsKey(p))];
+        _active = _open.First();
+        _activeSince = DateTime.UtcNow;
+        _timer = new System.Threading.Timer(_ => _ = InvokeAsync(TickAsync), null, 1000, 1000);
+    }
+
+    private async Task TickAsync()
+    {
+        if (_handedIn) return;
+        _elapsed++;
+        if (_elapsed >= Limit) await HandInAsync(true);
+        else StateHasChanged();
+    }
+
+    private void Switch(TelcPart part)
+    {
+        Book();
+        _active = part;
+    }
+
+    /// <summary>Adds the time since the last switch to the part that was open.</summary>
+    private void Book()
+    {
+        var now = DateTime.UtcNow;
+        _seconds[_active] = _seconds.GetValueOrDefault(_active) + (int)Math.Round((now - _activeSince).TotalSeconds);
+        _activeSince = now;
+    }
+
+    private async Task HandInAsync(bool timedOut)
+    {
+        if (_busy || _handedIn) return;
+        _busy = true;
+        try
+        {
+            _timer?.Dispose();
+            _timer = null;
+            Book();
+            foreach (var (part, child) in _children)
+                if (!child.Submitted) await child.SubmitInBlockAsync(_seconds.GetValueOrDefault(part), timedOut);
+            _timedOut = timedOut;
+            _handedIn = true;
+            _sim = await Telc.GetSimulationAsync(Id);
+        }
+        finally { _busy = false; }
+        // The hand-in button sits at the bottom; the summary of where the time went is at the top.
+        StateHasChanged();
+        try { await JS.InvokeVoidAsync("scrollTo", 0, 0); } catch (JSException) { }
+    }
+
+    /// <summary>One sentence on how the time was spent, against the orientation values.</summary>
+    private string TimeAdvice
+    {
+        get
+        {
+            var spent = Parts.ToDictionary(p => p, p => (_sim?.Done.GetValueOrDefault(p)?.Seconds ?? _seconds.GetValueOrDefault(p)) / 60.0);
+            var over = Parts.Where(p => spent[p] > Guide[p] * 1.3).OrderByDescending(p => spent[p] - Guide[p]).FirstOrDefault();
+            var empty = Parts.Where(p => spent[p] < 1).ToList();
+            if (empty.Count > 0) return $"Nicht geöffnet: {string.Join(", ", empty.Select(Short))}. In der Prüfung lohnt es sich, jeden Teil wenigstens zu beginnen – leere Felder bringen sicher null Punkte.";
+            if (spent.ContainsKey(over) && spent[over] > Guide[over] * 1.3) return $"Am meisten Zeit hat {Short(over)} gekostet ({spent[over]:0} statt ~{Guide[over]} min). Das ist der Teil, in dem du beim nächsten Mal zuerst schneller werden willst.";
+            return "Die Zeit war gut verteilt.";
+        }
+    }
+
+    private string PartHref(TelcPart part) => $"telc/ueben/{part}?aufgabe={Uri.EscapeDataString(_sim!.Tasks[part])}&sim={Id}";
+
+    public void Dispose() => _timer?.Dispose();
+}

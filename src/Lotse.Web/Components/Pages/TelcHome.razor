@@ -45,6 +45,10 @@
                 <MudText Typo="Typo.body2" Class="mt-2">
                     @if (R.ExpectedGrade is { } grade) { <span>Erwartete Note: <b>@grade</b>. </span> }
                     @if (R.Written.Projected || R.Oral.Projected) { <span class="tc-muted">Teile ohne Ergebnis sind aus den anderen Teilen derselben Hälfte geschätzt.</span> }
+                    @if (R.ShortTextParts.Count > 0)
+                    {
+                        <span class="tc-muted"> @string.Join(", ", R.ShortTextParts.Select(p => TelcBlueprint.Info(p).Title)) @(R.ShortTextParts.Count == 1 ? "beruht" : "beruhen") nur auf Übungstexten, die kürzer sind als in der Prüfung – dort eher mit weniger Punkten rechnen.</span>
+                    }
                 </MudText>
             }
             <MudStack Row="true" Spacing="2" Class="mt-2" Wrap="Wrap.Wrap">

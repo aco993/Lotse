@@ -39,7 +39,7 @@ internal static class CoreNouns
         das Studio Studios; das Restaurant Restaurants; das Frühstück Frühstücke; das Internet -;
         das Fenster Fenster; das Bett Betten; das Bad Bäder; das Formular Formulare; das Gespräch Gespräche;
         das Thema Themen; das Wort Wörter; das Buch Bücher; das Programm Programme; das Konto Konten;
-        das Ziel Ziele; das Ergebnis Ergebnisse; das Unternehmen Unternehmen; das Licht Lichter;
+        das Ziel Ziele; das Ergebnis Ergebnisse; das Unternehmen Unternehmen; das Licht Lichter; die Pflicht Pflichten;
         das Fahrrad Fahrräder; das Training Trainings; das Treffen Treffen
         """;
 

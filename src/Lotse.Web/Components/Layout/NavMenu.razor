@@ -1,4 +1,6 @@
 @inject NavigationManager Nav
+@inject Lotse.Web.Services.LearnerProfileState ProfileState
+@implements IDisposable
 
 <AuthorizeView>
     <Authorized>
@@ -23,8 +25,18 @@
     <MudNavLink Href="training" Icon="@Icons.Material.Filled.FactCheck">B2-Training</MudNavLink>
     <MudNavLink Href="schreiben" Icon="@Icons.Material.Filled.Edit">Schreiben</MudNavLink>
     <MudNavLink Href="sprechen" Icon="@Icons.Material.Filled.Mic">Sprechen</MudNavLink>
-    <MudNavLink Href="pruefung" Icon="@Icons.Material.Filled.School">Prüfung B2</MudNavLink>
-    <MudNavLink Href="telc" Icon="@Icons.Material.Filled.WorkspacePremium">telc B2</MudNavLink>
+    @* The exam the learner prepares for comes first; the other one stays reachable. "Prüfung B2" said nothing about
+       which exam that page counts in - it is the Goethe blueprint. *@
+    @if (_exam == Lotse.Core.Model.ExamProvider.Telc)
+    {
+        <MudNavLink Href="telc" Icon="@Icons.Material.Filled.WorkspacePremium">telc B2</MudNavLink>
+        <MudNavLink Href="pruefung" Icon="@Icons.Material.Filled.School">Goethe B2</MudNavLink>
+    }
+    else
+    {
+        <MudNavLink Href="pruefung" Icon="@Icons.Material.Filled.School">Goethe B2</MudNavLink>
+        <MudNavLink Href="telc" Icon="@Icons.Material.Filled.WorkspacePremium">telc B2</MudNavLink>
+    }
     <MudDivider Class="my-2" />
     <MudNavLink Href="fortschritt" Icon="@Icons.Material.Filled.Insights">Fortschritt</MudNavLink>
     <MudNavLink Href="fehler" Icon="@Icons.Material.Filled.BugReport">Fehlerjournal</MudNavLink>
@@ -32,3 +44,21 @@
     <MudDivider Class="my-2" />
     <MudNavLink Href="einstellungen" Icon="@Icons.Material.Filled.Settings">Einstellungen</MudNavLink>
 </MudNavMenu>
+
+@code {
+    private Lotse.Core.Model.ExamProvider _exam;
+
+    protected override async Task OnInitializedAsync()
+    {
+        ProfileState.Changed += OnProfileChanged;
+        try { _exam = (await ProfileState.GetAsync()).Exam; } catch (InvalidOperationException) { /* signed out: the menu is not shown */ }
+    }
+
+    private void OnProfileChanged() => _ = InvokeAsync(async () =>
+    {
+        _exam = (await ProfileState.GetAsync()).Exam;
+        StateHasChanged();
+    });
+
+    public void Dispose() => ProfileState.Changed -= OnProfileChanged;
+}
