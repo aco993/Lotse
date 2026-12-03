@@ -12,7 +12,7 @@
 }
 
 <div class="tc-bar">
-    <h1 class="tc-part">@Info.Title</h1>
+    @if (InBlock) { <h2 class="tc-part">@Info.Title</h2> } else { <h1 class="tc-part">@Info.Title</h1> }
     @if (_limit is { } limit && _result is null)
     {
         <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@(Remaining <= 120 ? Color.Warning : Color.Default)">⏱ noch @Clock(Remaining)</MudChip>
@@ -175,7 +175,17 @@
         break;
 }
 
-@if (_result is null)
+@if (InBlock)
+{
+    @* Inside the 90-minute block the block page owns the clock and the one hand-in; this part only shows its score. *@
+    @if (_result is not null)
+    {
+        <MudPaper Elevation="1" Class="pa-3 mt-3 tc-score">
+            <MudText Typo="Typo.h6">@_result.Correct.Count(c => c) von @_result.Correct.Count richtig · @_result.Points.ToString("0.#") von @_result.Max.ToString("0.#") Punkten</MudText>
+        </MudPaper>
+    }
+}
+else if (_result is null)
 {
     <div class="tc-submit">
         <MudText Typo="Typo.caption" Style="color:var(--mud-palette-text-secondary)">@_answers.Count(a => a is not null) von @_answers.Length beantwortet@(Missing > 0 ? " – leere Felder zählen als falsch" : "")</MudText>
@@ -199,6 +209,20 @@ else
     [Parameter] public Guid? SimulationId { get; set; }
     [Parameter] public string DoneLabel { get; set; } = "Weiter";
     [Parameter] public EventCallback<TelcObjectiveResult> OnDone { get; set; }
+    /// <summary>One of the five parts of the 90-minute reading block (<c>TelcLeseblock</c>): no clock and no hand-in of its own.</summary>
+    [Parameter] public bool InBlock { get; set; }
+
+    public int Answered => _answers.Count(a => a is not null);
+    public int Items => _answers.Length;
+    public bool Submitted => _result is not null;
+
+    /// <summary>The block's hand-in: submits this part with the seconds the learner spent on it.</summary>
+    public async Task<TelcObjectiveResult?> SubmitInBlockAsync(int seconds, bool timedOut)
+    {
+        _timedOut = timedOut;
+        await SubmitAsync(seconds);
+        return _result;
+    }
 
     private IReadOnlyList<int>? _key;
     private int?[] _answers = [];
@@ -229,7 +253,7 @@ else
         _played = _playing = _showTranscript = _timedOut = false;
         _elapsed = 0;
         _startedAt = DateTime.UtcNow;
-        _limit = TelcBlueprint.IsListening(Part) ? null : Info.Minutes * 60;
+        _limit = TelcBlueprint.IsListening(Part) || InBlock ? null : Info.Minutes * 60;
         _timer?.Dispose();
         _timer = _limit is null ? null : new System.Threading.Timer(_ => _ = InvokeAsync(TickAsync), null, 1000, 1000);
     }
@@ -344,7 +368,9 @@ else
 
     private async Task StopAsync() { _playing = false; await Speech.StopSpeakingAsync(); }
 
-    private async Task SubmitAsync()
+    private Task SubmitAsync() => SubmitAsync((int)(DateTime.UtcNow - _startedAt).TotalSeconds);
+
+    private async Task SubmitAsync(int seconds)
     {
         if (_busy || _result is not null) return;
         _busy = true;
@@ -354,10 +380,10 @@ else
             _timer = null;
             _playing = false;
             await Speech.StopSpeakingAsync();
-            var seconds = (int)(DateTime.UtcNow - _startedAt).TotalSeconds;
             _result = await Telc.SubmitObjectiveAsync(Part, TaskId, _answers, seconds, SimulationId);
         }
         finally { _busy = false; }
+        StateHasChanged();
     }
 
     private static string Comment(double fraction) => fraction switch

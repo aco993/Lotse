@@ -1,6 +1,7 @@
 @page "/telc/ueben/{PartName}"
 @inject ITelcService Telc
 @inject NavigationManager Nav
+@inject Lotse.Web.Services.TelcPrepNotes PrepNotes
 
 <PageTitle>@(_part is { } p ? TelcBlueprint.Info(p).Title : "telc") – Lotse</PageTitle>
 
@@ -13,7 +14,7 @@
     @if (_part is { } part && Sim is null && _tasks.Count > 1)
     {
         <MudSelect T="string" Value="_taskId" ValueChanged="Pick" Label="Aufgabe" Dense="true" Variant="Variant.Outlined" Style="flex:1 1 240px; max-width:320px; min-width:0">
-            @foreach (var id in _tasks) { <MudSelectItem T="string" Value="@id">@Telc.Content.TaskTitle(part, id)@(TelcContent.IsGenerated(id) ? " · KI, freigegeben" : "")</MudSelectItem> }
+            @foreach (var id in _tasks) { <MudSelectItem T="string" Value="@id">@Telc.Content.TaskTitle(part, id)@(TelcContent.IsGenerated(id) ? " · KI, freigegeben" : "")@(part == TelcPart.Sprechen1 && Telc.Content.FindErfahrung(id)?.Exam == true ? " · Prüfungsthema" : "")</MudSelectItem> }
         </MudSelect>
     }
 </MudStack>
@@ -32,6 +33,28 @@ else if (current == TelcPart.Schreiben)
 }
 else
 {
+    @if (current == TelcPart.Sprechen1 && Sim is null && Telc.Content.ExamTopics is { Count: > 0 } topics)
+    {
+        @* In the exam Teil 1 always uses the same seven topics, prepared at home. They come first and are named here,
+           so the learner prepares exactly those; the other topics stay as extra practice in the picker. *@
+        <MudPaper Class="pa-3 mb-3" Elevation="0" Style="background:var(--mud-palette-background-gray)">
+            <MudText Typo="Typo.body2" Style="font-weight:600" Class="mb-1">Die sieben Prüfungsthemen – bereite alle vor:</MudText>
+            <div class="tc-topics">
+                @foreach (var t in topics)
+                {
+                    <a class="@(t.Id == _taskId ? "active" : "")" href="@($"telc/ueben/Sprechen1?aufgabe={Uri.EscapeDataString(t.Id)}")" aria-current="@(t.Id == _taskId ? "page" : null)">@t.Title</a>
+                }
+            </div>
+        </MudPaper>
+    }
+    @if (Sim is { } sim && PrepNotes.Get(sim) is { Length: > 0 } notes)
+    {
+        <MudExpansionPanels Class="mb-2" Elevation="0">
+            <MudExpansionPanel Text="Deine Notizen aus der Vorbereitung">
+                <MudText Typo="Typo.body2" Style="white-space:pre-line">@notes</MudText>
+            </MudExpansionPanel>
+        </MudExpansionPanels>
+    }
     <TelcSpeaking @key="_taskId" Part="current" TaskId="@_taskId" SimulationId="Sim" DoneLabel="@DoneLabel" OnDone="_ => DoneAsync()" />
 }
 
@@ -56,12 +79,27 @@ else
             : await Telc.NextTaskIdAsync(part);
     }
 
+    /// <summary>Hören 1 → 2 → 3 → Schreiben without a pause, and the oral parts one after the other.</summary>
+    public static bool GoesStraightOn(TelcPart from, TelcPart next)
+        => (TelcBlueprint.IsListening(from) && (TelcBlueprint.IsListening(next) || next == TelcPart.Schreiben))
+           || (IsOral(from) && IsOral(next));
+
+    private static bool IsOral(TelcPart p) => p is TelcPart.Sprechen1 or TelcPart.Sprechen2 or TelcPart.Sprechen3;
+
     private void Pick(string id) => Nav.NavigateTo($"telc/ueben/{_part}?aufgabe={Uri.EscapeDataString(id)}");
 
     private async Task DoneAsync()
     {
         if (Sim is { } sim)
         {
+            // The written exam runs straight through, as on the day: after a listening part comes the next one, after
+            // Hören 3 the email. Everything else goes back to the simulation's overview.
+            var view = await Telc.GetSimulationAsync(sim);
+            if (view?.Next is { } following && GoesStraightOn(_part!.Value, following))
+            {
+                Nav.NavigateTo($"telc/ueben/{following}?aufgabe={Uri.EscapeDataString(view.Tasks[following])}&sim={sim}");
+                return;
+            }
             Nav.NavigateTo($"telc/simulation/{sim}");
             return;
         }

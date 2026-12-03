@@ -572,3 +572,23 @@ a.acct-btn:hover { text-decoration: none; }
 .tc-mock-grid { display: grid; gap: 4px 16px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
 .tc-mock-row { display: grid; grid-template-columns: minmax(0, 1fr) 70px; align-items: center; gap: 8px; }
 .tc-mock-points { font-variant-numeric: tabular-nums; text-align: right; color: var(--mud-palette-text-secondary); font-size: .85rem; }
+
+/* telc simulation: the 90-minute reading block. Five tabs, one clock; each tab shows how many items are answered. */
+.tc-blocktabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; }
+.tc-blocktabs button { font: inherit; color: inherit; background: var(--mud-palette-surface); border: 1px solid var(--mud-palette-lines-default); border-radius: 8px; min-height: 36px; padding: 4px 12px; cursor: pointer; }
+.tc-blocktabs button small { color: var(--mud-palette-text-secondary); margin-left: 4px; }
+.tc-blocktabs button.active { border-color: var(--mud-palette-primary); box-shadow: inset 0 -3px 0 var(--mud-palette-primary); font-weight: 600; }
+.tc-blocktabs button:disabled { opacity: .6; cursor: default; }
+.tc-subtests th { font-weight: 600; font-size: .8rem; color: var(--mud-palette-text-secondary); padding: 2px 8px 2px 0; }
+
+/* Heute: the exam choice inside the welcome card, and the Goethe view folded away for a telc learner. */
+.first-exam { display: flex; flex-direction: column; gap: 6px; }
+.first-exam .mud-button-root[aria-pressed="true"] { box-shadow: inset 0 0 0 2px currentColor; }
+.goethe-fold > summary { cursor: pointer; font-size: .9rem; color: var(--mud-palette-text-secondary); padding: 6px 4px; min-height: 30px; }
+.goethe-fold[open] > summary { margin-bottom: 6px; }
+
+/* telc Teil 1: the seven exam topics as links; the open one is marked. */
+.tc-topics { display: flex; flex-wrap: wrap; gap: 6px; }
+.tc-topics a { color: inherit; text-decoration: none; border: 1px solid var(--mud-palette-lines-default); border-radius: 15px; min-height: 30px; padding: 4px 12px; background: var(--mud-palette-surface); font-size: .9rem; display: inline-flex; align-items: center; }
+.tc-topics a.active { border-color: var(--mud-palette-primary); font-weight: 600; }
+

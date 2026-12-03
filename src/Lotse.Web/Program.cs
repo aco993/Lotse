@@ -162,6 +162,7 @@ builder.Services.AddSingleton<ITextToSpeech, PiperTtsService>();
 builder.Services.AddScoped<Lotse.Web.Components.Shared.SpeechService>();
 builder.Services.AddScoped<LearnerProfileState>();
 builder.Services.AddScoped<ThemeState>();
+builder.Services.AddScoped<TelcPrepNotes>();
 
 // ---- UI --------------------------------------------------------------------------------------------------------------
 builder.Services.AddMudServices(c =>

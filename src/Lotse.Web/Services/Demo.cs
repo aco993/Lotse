@@ -101,6 +101,15 @@ public sealed class DemoSeeder(
 
         var telcService = new TelcService(dbFactory, catalog, telc, new NullTutor(), learning, seedClock, who);
         await TelcAsync(telcService, seedClock, now, rng, ct);
+
+        // Today's practice too: a visitor who opens Heute should not see "0 Minuten heute" on an account that claims two
+        // weeks of history. An hour ago, unless that falls before midnight.
+        var earlier = now.AddHours(-1);
+        if (earlier.Date == now.Date)
+        {
+            seedClock.Now = earlier;
+            await SessionAsync(learning, seedClock, rng, 0.8, ct);
+        }
         loggers.CreateLogger<DemoSeeder>().LogInformation("Demo-Konto {Email} neu befüllt ({Days} Tage).", hosting.Demo.Email, Days);
     }
 
@@ -145,6 +154,46 @@ public sealed class DemoSeeder(
         var writing = bank.Schreiben[0].A;
         if (writing.ModelAnswer is { } text)
             await service.SubmitProductionAsync(TelcPart.Schreiben, writing.Id, await service.PersonalizeAsync(text, ct), [TelcBand.B, TelcBand.B, TelcBand.C], ct: ct);
+
+        await SimulationAsync(service, seedClock, now.AddDays(-6).Date.AddHours(9), rng, ct);
+    }
+
+    /// <summary>
+    /// One full simulation a week ago, every part under exam conditions, so the demo shows what a finished one looks
+    /// like: the result as telc computes it, where the 90 minutes went, and a forecast that rests on more than drills.
+    /// </summary>
+    private async Task SimulationAsync(TelcService service, SeedClock seedClock, DateTime start, Random rng, CancellationToken ct)
+    {
+        seedClock.Now = start;
+        var sim = await service.StartOrResumeSimulationAsync(ct);
+        var bank = telc.Seed;
+        // Minutes per part in the reading block: a little too long on Lesen 2, the usual story.
+        var minutes = new Dictionary<TelcPart, int> { [TelcPart.Lesen1] = 18, [TelcPart.Lesen2] = 31, [TelcPart.Lesen3] = 19, [TelcPart.Sprachbausteine1] = 11, [TelcPart.Sprachbausteine2] = 10 };
+        foreach (var part in Enum.GetValues<TelcPart>())
+        {
+            var id = sim.Tasks[part];
+            seedClock.Now = seedClock.Now.AddMinutes(minutes.GetValueOrDefault(part, 6));
+            if (TelcBlueprint.IsObjective(part))
+            {
+                var key = bank.Key(part, id)!;
+                var right = TelcBlueprint.IsListening(part) ? 0.75 : 0.7;
+                var answers = key.Select(k => (int?)(rng.NextDouble() < right ? k : k == 0 ? 1 : 0)).ToList();
+                await service.SubmitObjectiveAsync(part, id, answers, minutes.GetValueOrDefault(part, 0) * 60, sim.Id, ct);
+            }
+            else if (part == TelcPart.Schreiben)
+            {
+                // The simulation holds the pair; the candidate writes one of its two tasks.
+                var task = bank.FindSchreiben(id)?.A ?? bank.Schreiben[0].A;
+                var letter = task.ModelAnswer is { } m ? await service.PersonalizeAsync(m, ct) : "Sehr geehrte Damen und Herren, …";
+                await service.SubmitProductionAsync(part, task.Id, letter, [TelcBand.B, TelcBand.B, TelcBand.C], durationSeconds: 30 * 60, simulationId: sim.Id, ct: ct);
+            }
+            else
+            {
+                var spoken = part == TelcPart.Sprechen1 && bank.FindErfahrung(id)?.ModelAnswer is { } said ? said : "Ich bin der Meinung, dass …";
+                await service.SubmitProductionAsync(part, id, spoken, [TelcBand.B, TelcBand.B, TelcBand.C, TelcBand.B], simulationId: sim.Id, ct: ct);
+            }
+        }
+        await service.CompleteSimulationAsync(sim.Id, ct);
     }
 }
 

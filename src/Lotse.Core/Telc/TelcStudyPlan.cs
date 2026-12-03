@@ -87,7 +87,7 @@ public static class TelcStudyPlan
                     tasks =
                     [
                         "Täglich 15 Minuten Mündlich: abwechselnd Teil 1, 2, 3",
-                        "Alle sieben Teil-1-Themen einmal laut durchsprechen",
+                        "Alle sieben Teil-1-Themen einmal laut durchsprechen: Buch, Film, Reise, Musikveranstaltung, Sportereignis, wichtige Person, wichtige Erfahrung",
                         "1× E-Mail in 30 Minuten",
                         $"Nur noch die schwächsten Teile: {focusText}",
                     ];
@@ -99,7 +99,7 @@ public static class TelcStudyPlan
                     tasks =
                     [
                         "Nichts Neues mehr lernen",
-                        "Die vorbereiteten Teil-1-Themen einmal laut erzählen",
+                        "Die sieben vorbereiteten Teil-1-Themen einmal laut erzählen",
                         "Ausweis, Anmeldebestätigung, Uhr, Stifte bereitlegen - früh schlafen",
                     ];
                     break;

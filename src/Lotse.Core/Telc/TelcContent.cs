@@ -64,7 +64,9 @@ public sealed record TelcWritingTask(
 public sealed record TelcWritingPair(string Id, TelcWritingTask A, TelcWritingTask B);
 
 /// <summary>Mündlicher Ausdruck Teil 1: one topic from the list the candidate prepares at home.</summary>
-public sealed record TelcErfahrung(string Id, string Title, IReadOnlyList<string> Stichpunkte, IReadOnlyList<string> PartnerQuestions, IReadOnlyList<string> Redemittel, string? ModelAnswer = null);
+/// <param name="Exam">One of the seven topics the exam itself uses for Teil 1 (book, film, journey, music event, sports
+/// event, an important person, an important experience) - prepared at home, so the main set; the others are extra practice.</param>
+public sealed record TelcErfahrung(string Id, string Title, IReadOnlyList<string> Stichpunkte, IReadOnlyList<string> PartnerQuestions, IReadOnlyList<string> Redemittel, string? ModelAnswer = null, bool Exam = false);
 
 /// <summary>Mündlicher Ausdruck Teil 2: the newspaper text and what speaks for and against.</summary>
 public sealed record TelcDiskussion(string Id, string Title, string Text, IReadOnlyList<string> Pro, IReadOnlyList<string> Contra, IReadOnlyList<string> Redemittel);
@@ -142,8 +144,27 @@ public sealed record TelcContent(
         => Schreiben.Select(p => (p, p.A.Id == id ? p.A : p.B.Id == id ? p.B : null)).Where(x => x.Item2 is not null)
             .Select(x => ((TelcWritingPair, TelcWritingTask)?)(x.p, x.Item2!)).FirstOrDefault();
     public TelcErfahrung? FindErfahrung(string id) => Erfahrungen.FirstOrDefault(t => t.Id == id);
+
+    /// <summary>The Teil-1 topics of the exam itself, in the bank's order.</summary>
+    public IReadOnlyList<TelcErfahrung> ExamTopics => [.. Erfahrungen.Where(e => e.Exam)];
     public TelcDiskussion? FindDiskussion(string id) => Diskussionen.FirstOrDefault(t => t.Id == id);
     public TelcPlanung? FindPlanung(string id) => Planungen.FirstOrDefault(t => t.Id == id);
+
+    /// <summary>Words per text below which a task is shorter than the exam's: Lesen 1 ~200 per text, Lesen 2 ~550, the Hören 2 interview ~650.</summary>
+    public const int Lesen1ExamWords = 150, Lesen2ExamWords = 450, Hoeren2ExamWords = 550;
+
+    /// <summary>
+    /// False for a task of Leseverstehen 1/2 or Hörverstehen 2 whose text is clearly shorter than in the exam (the
+    /// thresholds sit about a quarter below the exam's length). The other parts have no such gap: their items are
+    /// short in the exam too.
+    /// </summary>
+    public bool IsExamLength(TelcPart part, string id) => part switch
+    {
+        TelcPart.Lesen1 => FindLesen1(id) is not { } l1 || l1.Texts.Count == 0 || l1.Texts.Average(TelcWritingCheck.CountWords) >= Lesen1ExamWords,
+        TelcPart.Lesen2 => FindLesen2(id) is not { } l2 || TelcWritingCheck.CountWords(l2.Text) >= Lesen2ExamWords,
+        TelcPart.Hoeren2 => FindHoeren(id) is not { } h2 || h2.Recordings.Sum(r => TelcWritingCheck.CountWords(r.Audio)) >= Hoeren2ExamWords,
+        _ => true,
+    };
 
     /// <summary>The solution key of an objective task, one entry per item: an option index, a box index, -1 for "x", or 1/0 for richtig/falsch.</summary>
     public IReadOnlyList<int>? Key(TelcPart part, string id) => part switch
