@@ -46,7 +46,9 @@ public class TelcMaterialienTests : LotseComponentTest
 
         foreach (var m in TelcMaterials.All) Assert.Contains(m.Title, cut.Markup);
         var links = cut.FindAll(".tc-material-links a");
-        Assert.Equal(TelcMaterials.All.Sum(m => m.Links.Count), links.Count);
+        // A book with several tests is one card with the links once.
+        Assert.Equal(TelcMaterials.All.GroupBy(m => m.Book ?? m.Id).Sum(g => g.First().Links.Count), links.Count);
+        Assert.Single(cut.FindAll("h3"), h => h.TextContent == "Mit Erfolg zu telc Deutsch B2 – Testbuch");
         Assert.All(links, a =>
         {
             Assert.Equal("_blank", a.GetAttribute("target"));

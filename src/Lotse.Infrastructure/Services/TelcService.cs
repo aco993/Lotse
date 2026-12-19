@@ -375,7 +375,8 @@ public sealed class TelcService(
             if (double.IsNaN(p) || p < 0 || p > max)
                 throw new ArgumentOutOfRangeException(nameof(points), $"{TelcBlueprint.Info(part).Title}: {p} liegt nicht zwischen 0 und {max}.");
         }
-        var today = DateOnly.FromDateTime(Now);
+        // The learner's own date, as the page offers it: just after midnight in Berlin, UTC still has yesterday.
+        var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
         if (date > today) throw new ArgumentOutOfRangeException(nameof(date), "Das Datum liegt in der Zukunft.");
 
         var userId = await currentUser.GetUserIdAsync();
