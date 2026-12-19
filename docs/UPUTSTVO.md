@@ -191,10 +191,11 @@ Na početnoj strani klikni **Einstufung starten**: 28 kratkih zadataka iz 14 klj
 
 ## 2a. Zvanični telc Übungstest: najbolji test za prognozu
 
-telc → **Offizielle Übungstests** (`/telc/material`) skuplja ono što telc, Goethe-Institut i Deutsche Welle sami besplatno objavljuju. Svaki link je proveren na stranici izdavača:
+telc → **Übungstests** (`/telc/material`) skuplja ono što objavljuju telc, Goethe-Institut i Deutsche Welle, plus Klettovo Testbuch. Svaki link je proveren na stranici izdavača:
 - **telc Deutsch B2 Übungstest 1**: cela pismena i usmena provera, ključ rešenja, kriterijumi ocenjivanja i audio (ZIP sa telc.net, ili PDF i MP3 iz telc prodavnice, oba besplatno). Format i bodovi u Lotse-u su uzeti baš iz ovog testa.
 - **Übungstest Version 2 i 3**: isto, ali u štampi i plaćeno (12,50 € po svesci).
 - **telc B1 Übungstest 1**: za zagrevanje, ne ulazi u B2 prognozu.
+- **Klett, „Mit Erfolg zu telc Deutsch B2 – Testbuch“** (plaća se): četiri modeltesta u telc formatu, u starijem izdanju tri. Svaki se upisuje posebno (Modelltest 1–4) i ulazi u prognozu kao simulacija. Format i bodovi su isti, ali ih nije napravio telc, pa je telc Übungstest 1 i dalje najtačnija mera.
 - **Handbuch** (ciljevi i teme) i **Tipps zur Prüfungsvorbereitung** (ocenjeni primeri mejlova sa komentarom ocenjivača).
 - **Goethe B2 Übungsmaterial** kao dodatni Lesen/Hören, i **DW Langsam gesprochene Nachrichten** (B2, svaki dan, sa tekstom), što je tačno format Hörverstehen Teil 1.
 

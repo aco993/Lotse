@@ -250,6 +250,16 @@ public sealed class TelcServiceTests : IAsyncLifetime
             => new(new Microsoft.EntityFrameworkCore.DbContextOptionsBuilder<Lotse.Infrastructure.Data.LotseDbContext>().UseSqlite($"Data Source={path}").Options);
     }
 
+    /// <summary>The system clock unless a test sets the instant and the learner's time zone.</summary>
+    private sealed class TestClock : TimeProvider
+    {
+        public DateTimeOffset? Utc { get; set; }
+        public TimeZoneInfo Zone { get; set; } = TimeZoneInfo.Local;
+        public override DateTimeOffset GetUtcNow() => Utc ?? DateTimeOffset.UtcNow;
+        public override TimeZoneInfo LocalTimeZone => Zone;
+    }
+
+    private readonly TestClock _clock = new();
     private string _dbPath = "";
     private TestDbFactory _factory = default!;
     private Lotse.Infrastructure.Services.TelcService _svc = default!;
@@ -269,10 +279,10 @@ public sealed class TelcServiceTests : IAsyncLifetime
         await provider.RefreshAsync();
         _content = TelcContentLoader.Load(ContentLoader.ResolveContentDirectory(), provider.Catalog);
         var user = new FakeCurrentUserAccessor(UserId);
-        var learning = new Lotse.Infrastructure.Services.LearningService(_factory, provider, new Lotse.Core.Tutor.NullTutor(), new Lotse.Core.Engine.SessionPlanner(), TimeProvider.System,
+        var learning = new Lotse.Infrastructure.Services.LearningService(_factory, provider, new Lotse.Core.Tutor.NullTutor(), new Lotse.Core.Engine.SessionPlanner(), _clock,
             user, Microsoft.Extensions.Logging.Abstractions.NullLogger<Lotse.Infrastructure.Services.LearningService>.Instance);
         var telc = new TelcContentProvider(_content, provider, _factory, Microsoft.Extensions.Logging.Abstractions.NullLogger<TelcContentProvider>.Instance);
-        _svc = new Lotse.Infrastructure.Services.TelcService(_factory, provider, telc, new Lotse.Core.Tutor.NullTutor(), learning, TimeProvider.System, user);
+        _svc = new Lotse.Infrastructure.Services.TelcService(_factory, provider, telc, new Lotse.Core.Tutor.NullTutor(), learning, _clock, user);
     }
 
     public async ValueTask DisposeAsync()
@@ -368,9 +378,24 @@ public sealed class TelcServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_mock_exam_done_just_after_midnight_counts_on_the_learners_own_date()
+    {
+        // 00:30 in UTC+1 is still yesterday in UTC. The page offers the local date, so the entry must take it.
+        _clock.Utc = new DateTimeOffset(2026, 12, 18, 23, 30, 0, TimeSpan.Zero);
+        _clock.Zone = TimeZoneInfo.CreateCustomTimeZone("UTC+1", TimeSpan.FromHours(1), "UTC+1", "UTC+1");
+        var lesen1 = new Dictionary<TelcPart, double> { [TelcPart.Lesen1] = 20 };
+
+        var sim = await _svc.RecordMockExamAsync("klett-b2-mt2", new DateOnly(2026, 12, 19), lesen1);
+
+        Assert.Equal("klett-b2-mt2", sim.Source?.Id);
+        Assert.Equal("Klett-Testbuch, Modelltest 2", Assert.Single((await _svc.GetOverviewAsync()).Simulations).Source);
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => _svc.RecordMockExamAsync("klett-b2-mt2", new DateOnly(2026, 12, 20), lesen1));
+    }
+
+    [Fact]
     public async Task A_mock_exam_entry_rejects_what_no_paper_test_can_produce()
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = DateOnly.FromDateTime(_clock.GetLocalNow().DateTime);
         await Assert.ThrowsAsync<ArgumentException>(() => _svc.RecordMockExamAsync("telc-b1-ut1", today, new Dictionary<TelcPart, double> { [TelcPart.Lesen1] = 10 }));
         await Assert.ThrowsAsync<ArgumentException>(() => _svc.RecordMockExamAsync("telc-b2-ut1", today, new Dictionary<TelcPart, double>()));
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => _svc.RecordMockExamAsync("telc-b2-ut1", today, new Dictionary<TelcPart, double> { [TelcPart.Schreiben] = 46 }));
@@ -421,6 +446,16 @@ public sealed class TelcMaterialsTests
         Assert.Contains(TelcMaterials.B2MockExams, m => m.Id == "telc-b2-ut1" && m.Free);
         Assert.DoesNotContain(TelcMaterials.B2MockExams, m => m.Id == "telc-b1-ut1");
         Assert.All(TelcMaterials.B2MockExams, m => Assert.Equal(TelcBlueprint.Name, m.Exam));
+    }
+
+    [Fact]
+    public void Each_model_test_of_the_Klett_book_is_entered_on_its_own()
+    {
+        var klett = TelcMaterials.B2MockExams.Where(m => m.Publisher == "Ernst Klett Sprachen").ToList();
+        Assert.Equal(["klett-b2-mt1", "klett-b2-mt2", "klett-b2-mt3", "klett-b2-mt4"], klett.Select(m => m.Id));
+        Assert.Single(klett.Select(m => m.Book).Distinct());
+        Assert.All(klett, m => Assert.False(m.Free));
+        Assert.All(TelcMaterials.All.Where(m => m.Publisher != "Ernst Klett Sprachen"), m => Assert.Null(m.Book));
     }
 }
 

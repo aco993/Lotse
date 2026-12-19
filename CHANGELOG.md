@@ -2,6 +2,12 @@
 
 ## Nicht veröffentlicht
 
+### Klett-Testbuch: vier weitere Modelltests zum Eintragen
+
+- **„Mit Erfolg zu telc Deutsch B2 – Testbuch“ von Klett** steht jetzt bei den Übungstests: vier komplette Modelltests im telc-Format (die ältere Ausgabe hat drei). Jeder wird einzeln eingetragen (Modelltest 1–4), zählt in der Prognose wie eine Simulation und erscheint mit seinem Namen in der Liste. Auf der Seite ist das Buch eine Karte, nicht vier. Lotse verlinkt nur auf die Seite des Verlags, aus dem Buch steht nichts im Repository.
+- **Ein Ergebnis kurz nach Mitternacht wurde abgelehnt** („Das Datum liegt in der Zukunft“): Die Seite bot das heutige Datum nach Ortszeit an, der Server verglich mit UTC, wo noch gestern war. Er rechnet jetzt auch mit dem Datum des Lerners.
+- **Die Seite heißt jetzt „Übungstests und Material“** statt „Offizielle Übungstests“, weil das Testbuch nicht von telc kommt. Sie sagt dazu, dass der Übungstest von telc der genaueste Prüfstein bleibt.
+
 ### telc wie am Prüfungstag: ein Block von 90 Minuten, die sieben Teil-1-Themen, Texte in Prüfungslänge
 
 Nach einer unabhängigen Bewertung der telc-Vorbereitung gegen den offiziellen Übungstest und das Handbuch. Format, Punkte und Kriterien stimmten; Ablauf, Themen und Textlänge nicht. Alle Texte sind eigene, telc-Material steht nirgends im Repository.

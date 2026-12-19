@@ -16,6 +16,8 @@ public enum MaterialKind
 /// <param name="Contents">What is inside, in one line.</param>
 /// <param name="Use">How to use it together with Lotse.</param>
 /// <param name="Links">Label and address of each official download or page.</param>
+/// <param name="Book">Set when several mock exams come from one book: the page shows the book once, and each test keeps
+/// its own id so its result can be entered on its own.</param>
 public sealed record TelcMaterial(
     string Id,
     MaterialKind Kind,
@@ -25,22 +27,34 @@ public sealed record TelcMaterial(
     bool Free,
     string Contents,
     string Use,
-    IReadOnlyList<(string Label, string Url)> Links);
+    IReadOnlyList<(string Label, string Url)> Links,
+    string? Book = null);
 
 /// <summary>
-/// Official free preparation material for telc Deutsch B2 (and B1 as a warm-up), as published by its owners.
-/// Lotse only links to it: the tests are protected and stay on the publishers' servers. Every address was checked
-/// by hand against the publisher's own page in November 2026. A test keeps the list to the publishers' hosts.
+/// Preparation material for telc Deutsch B2 (and B1 as a warm-up): what the exam owners publish, and the mock exams of
+/// one exam-prep publisher (Klett) in the same format. Lotse only links to it: the tests are protected and stay with
+/// their publishers. Every address was checked by hand against the publisher's own page (Klett in December 2026).
+/// A test keeps the list to the publishers' hosts.
 /// </summary>
 public static class TelcMaterials
 {
-    public const string CheckedOn = "November 2026";
+    public const string CheckedOn = "November 2026, Klett im Dezember 2026";
 
-    /// <summary>The only hosts a link may point to: the exam owners and the public broadcaster.</summary>
+    /// <summary>The only hosts a link may point to: the exam owners, the public broadcaster and the publisher Klett.</summary>
     public static readonly IReadOnlySet<string> OfficialHosts = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
-        "www.telc.net", "shop.telc.net", "www.goethe.de", "learngerman.dw.com",
+        "www.telc.net", "shop.telc.net", "www.goethe.de", "learngerman.dw.com", "www.klett-sprachen.de",
     };
+
+    private const string KlettBook = "Mit Erfolg zu telc Deutsch B2 – Testbuch";
+
+    /// <summary>One entry per model test of the Klett book, so each result is entered and shown on its own.</summary>
+    private static IEnumerable<TelcMaterial> KlettModelltests() => Enumerable.Range(1, 4).Select(n => new TelcMaterial(
+        $"klett-b2-mt{n}", MaterialKind.MockExam, "telc Deutsch B2", $"Klett-Testbuch, Modelltest {n}", "Ernst Klett Sprachen", false,
+        "Vier komplette Modelltests im telc-Format (die ältere Ausgabe hat drei) mit Lösungen, Transkriptionen der Hörtexte und Audios zum Buch, dazu eine Beschreibung jedes Prüfungsteils mit einem erklärten Beispieltest.",
+        "Gleiches Format und gleiche Punkte wie die Prüfung, aber nicht von telc selbst: Übungstest 1 von telc bleibt der genaueste Prüfstein. Jeden Modelltest einmal auf Papier unter Prüfungsbedingungen machen – etwa einen am Anfang, einen in der Mitte, einen zwei Wochen vor der Prüfung – und die richtigen Antworten unten eintragen. Hörverstehen nur mit den Audios, nicht mit dem Transkript.",
+        [("Testbuch bei Klett (aktuelle Ausgabe)", "https://www.klett-sprachen.de/mit-erfolg-zu-telc-deutsch-b2-testbuch/t-0/9783126768672")],
+        KlettBook));
 
     public static readonly IReadOnlyList<TelcMaterial> All =
     [
@@ -61,6 +75,7 @@ public static class TelcMaterials
             "Ein dritter vollständiger Prüfungssatz als gedrucktes Heft (12,50 € im telc-Shop).",
             "In der letzten Woche vor der Prüfung, wenn du noch einen unverbrauchten Satz unter Prüfungsbedingungen willst.",
             [("Im telc-Shop", "https://shop.telc.net/de_DE/mock-examination-3-telc-deutsch-b2.html")]),
+        .. KlettModelltests(),
         new("telc-b1-ut1", MaterialKind.MockExam, "Zertifikat Deutsch / telc Deutsch B1", "Übungstest 1", "telc gGmbH", true,
             "Die komplette B1-Prüfung mit Lösungen und Audio. Gleicher Aufbau wie B2 (Lesen 3 Teile, Sprachbausteine 2, Hören 3, Schreiben, Sprechen 3), nur leichter.",
             "Zum Aufwärmen, wenn B2 noch zu schwer wirkt: Wer hier sicher über 80 % liegt, ist bereit für B2-Material. Die Punkte zählen nicht in die B2-Prognose.",
