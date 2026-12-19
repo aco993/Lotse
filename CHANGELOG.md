@@ -23,6 +23,10 @@ Nach einer unabhängigen Bewertung der telc-Vorbereitung gegen den offiziellen �
 - **README mit einem kurzen Rundgang auf dem Handy** (`docs/screenshots/tour.gif`, 9 Bilder, 388 KB), aufgenommen am Demo-Konto. Dazu der Download-Link auf das Windows-Paket des letzten Releases.
 - **Pakete:** Microsoft.* 10.0.15, MudBlazor 9.14, Anthropic 13.12 und weitere (#33). Dependabots .NET-11-Pakete für eine .NET-10-App bleiben draußen, und solche Sprünge schlägt Dependabot nicht mehr vor.
 
+### Sicherheitsupdate ASP.NET Core 10.0.16
+
+- **Microsoft.* 10.0.15 → 10.0.16** wegen der Hinweise vom 10. Dezember (GHSA-rqwp-67g9-2w53, Denial of Service; dazu zwei zu Identity). Seitdem brach jeder Build ab, auch Dependabots #39. `Microsoft.Extensions.Validation` kommt über MudBlazor (10.0.1) und Mvc.Testing (10.0.13) und ist jetzt auf 10.0.16 festgelegt, bis diese Pakete selbst nachziehen.
+
 ## 0.10.0 – 2026-11-22
 
 ### Zweiter KI-Lauf mit Korrektur, Sperre auch für das Mündliche, Hinweise auf 40 Übungen nachgemessen
